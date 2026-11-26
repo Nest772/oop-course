@@ -102,62 +102,93 @@ public class Program
     }
 
     private static void FilesMenu(Clinic clinic)
+{
+    while (true)
     {
-        while (true)
+        Console.WriteLine("\n── Файли ───────────────────────");
+        Console.WriteLine("  1. Останні рядки лога");
+        Console.WriteLine("  2. Очистити лог");
+        Console.WriteLine("  3. Експортувати всі звіти");
+        Console.WriteLine("  0. Назад");
+        Console.Write("Оберіть: ");
+
+        string input = Console.ReadLine() ?? "";
+
+        if (!int.TryParse(input, out int choice))
         {
-            Console.WriteLine("\n── Файли ───────────────────────");
-            Console.WriteLine("  1. Останні рядки лога");
-            Console.WriteLine("  2. Очистити лог");
-            Console.WriteLine("  0. Назад");
-            Console.Write("Оберіть: ");
+            continue;
+        }
 
-            string input = Console.ReadLine() ?? "";
-            if (!int.TryParse(input, out int choice))
-            {
-                continue;
-            }
+        if (choice == 0)
+        {
+            break;
+        }
 
-            if (choice == 0)
+        switch (choice)
+        {
+            case 1:
             {
+                Console.Write("Скільки останніх рядків показати (N): ");
+
+                if (!int.TryParse(Console.ReadLine(), out int n) || n <= 0)
+                {
+                    Console.WriteLine("Некоректна кількість рядків.");
+                    clinic.Logger.LogWarning(
+                        "Помилка введення: некоректна кількість рядків лога."
+                    );
+                    break;
+                }
+
+                string[] lines = clinic.Logger.GetLastLines(n);
+
+                if (lines.Length == 0)
+                {
+                    Console.WriteLine("Лог порожній або файл ще не створено.");
+                }
+                else
+                {
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        Console.WriteLine(lines[i]);
+                    }
+                }
+
                 break;
             }
 
-            switch (choice)
+            case 2:
             {
-                case 1:
+                clinic.Logger.Clear();
+                Console.WriteLine("Лог очищено.");
+                break;
+            }
+
+            case 3:
+            {
+                try
                 {
-                    Console.Write("Скільки останніх рядків показати (N): ");
-                    if (!int.TryParse(Console.ReadLine(), out int n) || n <= 0)
+                    string[] paths = clinic.Exporter.ExportAll();
+
+                    Console.WriteLine("\nУсі звіти успішно створено:");
+
+                    for (int i = 0; i < paths.Length; i++)
                     {
-                        Console.WriteLine("Некоректна кількість рядків.");
-                        clinic.Logger.LogWarning("Помилка введення: некоректна кількість рядків лога.");
-                        break;
+                        Console.WriteLine($"{i + 1}. {paths[i]}");
                     }
 
-                    string[] lines = clinic.Logger.GetLastLines(n);
-                    if (lines.Length == 0)
-                    {
-                        Console.WriteLine("Лог порожній або файл ще не створено.");
-                    }
-                    else
-                    {
-                        for (int i = 0; i < lines.Length; i++)
-                        {
-                            Console.WriteLine(lines[i]);
-                        }
-                    }
-                    break;
+                    clinic.Logger.LogInfo("Створено всі чотири текстові звіти.");
                 }
-                case 2:
+                catch (Exception ex)
                 {
-                    clinic.Logger.Clear();
-                    Console.WriteLine("Лог очищено.");
-                    break;
+                    Console.WriteLine($"Помилка експорту: {ex.Message}");
+                    clinic.Logger.LogWarning($"Помилка експорту звітів: {ex.Message}");
                 }
+
+                break;
             }
         }
     }
-
+}
     private static void TreatmentPlansMenu(Clinic clinic)
     {
         while (true)
