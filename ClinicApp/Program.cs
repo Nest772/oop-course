@@ -75,6 +75,9 @@ public class Program
                 case 9:
                     TreatmentPlansMenu(clinic);
                     break;
+                case 10:
+                    FilesMenu(clinic);
+                    break;
             }
         }
     }
@@ -93,8 +96,66 @@ public class Program
         Console.WriteLine("║  7. Звіт            — загальна статистика    ║");
         Console.WriteLine("║  8. Аналітика       — рейтинги, виручка      ║");
         Console.WriteLine("║  9. Плани лікування — рефлексія, атрибути    ║");
+        Console.WriteLine("║ 10. Файли           — журнал подій (лог)     ║");
         Console.WriteLine("║  0. Вийти                                    ║");
         Console.WriteLine("╚══════════════════════════════════════════════╝");
+    }
+
+    private static void FilesMenu(Clinic clinic)
+    {
+        while (true)
+        {
+            Console.WriteLine("\n── Файли ───────────────────────");
+            Console.WriteLine("  1. Останні рядки лога");
+            Console.WriteLine("  2. Очистити лог");
+            Console.WriteLine("  0. Назад");
+            Console.Write("Оберіть: ");
+
+            string input = Console.ReadLine() ?? "";
+            if (!int.TryParse(input, out int choice))
+            {
+                continue;
+            }
+
+            if (choice == 0)
+            {
+                break;
+            }
+
+            switch (choice)
+            {
+                case 1:
+                {
+                    Console.Write("Скільки останніх рядків показати (N): ");
+                    if (!int.TryParse(Console.ReadLine(), out int n) || n <= 0)
+                    {
+                        Console.WriteLine("Некоректна кількість рядків.");
+                        clinic.Logger.LogWarning("Помилка введення: некоректна кількість рядків лога.");
+                        break;
+                    }
+
+                    string[] lines = clinic.Logger.GetLastLines(n);
+                    if (lines.Length == 0)
+                    {
+                        Console.WriteLine("Лог порожній або файл ще не створено.");
+                    }
+                    else
+                    {
+                        for (int i = 0; i < lines.Length; i++)
+                        {
+                            Console.WriteLine(lines[i]);
+                        }
+                    }
+                    break;
+                }
+                case 2:
+                {
+                    clinic.Logger.Clear();
+                    Console.WriteLine("Лог очищено.");
+                    break;
+                }
+            }
+        }
     }
 
     private static void TreatmentPlansMenu(Clinic clinic)
@@ -138,6 +199,7 @@ public class Program
                     if (clinic.TreatmentPlans.Add(plan))
                     {
                         Console.WriteLine($"План лікування #{plan.Id} успішно додано.");
+                        clinic.Logger.LogInfo($"Додано план лікування #{plan.Id} для пацієнта #{plan.PatientId}");
                     }
                     break;
                 }
@@ -171,6 +233,7 @@ public class Program
                     else if (plan.Activate())
                     {
                         Console.WriteLine($"План #{plan.Id} активовано (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} активовано");
                     }
                     else
                     {
@@ -195,6 +258,7 @@ public class Program
                     else if (plan.Complete())
                     {
                         Console.WriteLine($"План #{plan.Id} завершено (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} завершено");
                     }
                     else
                     {
@@ -219,6 +283,7 @@ public class Program
                     else if (plan.Cancel())
                     {
                         Console.WriteLine($"План #{plan.Id} скасовано (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} скасовано");
                     }
                     else
                     {
@@ -490,6 +555,7 @@ public class Program
                     if (paid)
                     {
                         Console.WriteLine($"Запис [{apptId}] оплачено.");
+                        clinic.Logger.LogInfo($"Оплачено запис #{apptId}");
                     }
                     else
                     {
@@ -532,6 +598,10 @@ public class Program
                     Appointment[] patientAppointments = clinic.Appointments.GetByPatient(patientId);
                     int cancelledCount = AppointmentManager.CancelAll(patientAppointments, reason);
                     Console.WriteLine($"Скасовано записів: {cancelledCount}");
+                    if (cancelledCount > 0)
+                    {
+                        clinic.Logger.LogInfo($"Скасовано записів пацієнта #{patientId}: {cancelledCount}");
+                    }
                     break;
 
                 case 9:
@@ -618,10 +688,12 @@ public class Program
                     catch (ArgumentOutOfRangeException ex)
                     {
                         Console.WriteLine($"Помилка: {ex.Message}");
+                        clinic.Logger.LogWarning($"Помилка введення: {ex.Message}");
                     }
                     catch (Exception ex)
                     {
                         Console.WriteLine($"Помилка: {ex.Message}");
+                        clinic.Logger.LogWarning($"Помилка введення: {ex.Message}");
                     }
                     break;
             }

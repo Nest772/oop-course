@@ -1,6 +1,7 @@
 using System;
 using ClinicApp.Models;
 using ClinicApp.Managers;
+using ClinicApp.Utils;
 
 namespace ClinicApp;
 
@@ -15,6 +16,7 @@ public class Clinic
     public AnalyticsManager Analytics { get; }
     public TreatmentPlanManager TreatmentPlans { get; }
     public WaitingQueue<Patient> WaitingRoom { get; }
+    public ClinicLogger Logger { get; }
 
     public Clinic(string name)
     {
@@ -27,6 +29,7 @@ public class Clinic
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
         WaitingRoom = new WaitingQueue<Patient>();
+        Logger = new ClinicLogger();
     }
 
     public void DisplaySchedule(DateTime date)
