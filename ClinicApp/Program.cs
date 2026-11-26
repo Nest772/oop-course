@@ -29,6 +29,23 @@ public class Program
         Console.WriteLine($"Через UrgentAppointment: {urgentAppt.GetDescription()} | пріоритет {urgentAppt.GetPriority()}");
         Console.WriteLine();
 
+        if (clinic.Session.Exists())
+{
+    Console.Write(
+        "Знайдено збережену сесію. Завантажити? (y/n): ");
+
+    string answer = Console.ReadLine() ?? "";
+
+    if (answer.Trim().Equals(
+        "y", StringComparison.OrdinalIgnoreCase))
+    {
+        int loaded = clinic.Session.Load(clinic);
+
+        Console.WriteLine(
+            $"Завантажено {loaded} пацієнтів.");
+    }
+}
+
         while (true)
         {
             ShowMainMenu();
@@ -41,10 +58,30 @@ public class Program
             }
 
             if (choice == 0)
-            {
-                Console.WriteLine("Завершення роботи.");
-                break;
-            }
+{
+    Console.Write("Зберегти сесію? (y/n): ");
+
+    string answer = Console.ReadLine() ?? "";
+
+    if (answer.Trim().Equals(
+        "y", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            clinic.Session.Save(clinic);
+
+            Console.WriteLine("Сесію збережено.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                $"Помилка збереження сесії: {ex.Message}");
+        }
+    }
+
+    Console.WriteLine("Завершення роботи.");
+    break;
+}
 
             switch (choice)
             {
