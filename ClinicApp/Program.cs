@@ -29,6 +29,23 @@ public class Program
         Console.WriteLine($"Через UrgentAppointment: {urgentAppt.GetDescription()} | пріоритет {urgentAppt.GetPriority()}");
         Console.WriteLine();
 
+        if (clinic.Session.Exists())
+{
+    Console.Write(
+        "Знайдено збережену сесію. Завантажити? (y/n): ");
+
+    string answer = Console.ReadLine() ?? "";
+
+    if (answer.Trim().Equals(
+        "y", StringComparison.OrdinalIgnoreCase))
+    {
+        int loaded = clinic.Session.Load(clinic);
+
+        Console.WriteLine(
+            $"Завантажено {loaded} пацієнтів.");
+    }
+}
+
         while (true)
         {
             ShowMainMenu();
@@ -41,10 +58,30 @@ public class Program
             }
 
             if (choice == 0)
-            {
-                Console.WriteLine("Завершення роботи.");
-                break;
-            }
+{
+    Console.Write("Зберегти сесію? (y/n): ");
+
+    string answer = Console.ReadLine() ?? "";
+
+    if (answer.Trim().Equals(
+        "y", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            clinic.Session.Save(clinic);
+
+            Console.WriteLine("Сесію збережено.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                $"Помилка збереження сесії: {ex.Message}");
+        }
+    }
+
+    Console.WriteLine("Завершення роботи.");
+    break;
+}
 
             switch (choice)
             {
@@ -75,6 +112,9 @@ public class Program
                 case 9:
                     TreatmentPlansMenu(clinic);
                     break;
+                case 10:
+                    FilesMenu(clinic);
+                    break;
             }
         }
     }
@@ -93,10 +133,121 @@ public class Program
         Console.WriteLine("║  7. Звіт            — загальна статистика    ║");
         Console.WriteLine("║  8. Аналітика       — рейтинги, виручка      ║");
         Console.WriteLine("║  9. Плани лікування — рефлексія, атрибути    ║");
+        Console.WriteLine("║ 10. Файли           — журнал подій (лог)     ║");
         Console.WriteLine("║  0. Вийти                                    ║");
         Console.WriteLine("╚══════════════════════════════════════════════╝");
     }
 
+   private static void FilesMenu(Clinic clinic)
+{
+    while (true)
+    {
+        Console.WriteLine("\n── Файли ───────────────────────");
+        Console.WriteLine("  1. Останні рядки лога");
+        Console.WriteLine("  2. Очистити лог");
+        Console.WriteLine("  3. Експортувати всі звіти");
+        Console.WriteLine("  4. Імпорт пацієнтів з CSV");
+        Console.WriteLine("  0. Назад");
+        Console.Write("Оберіть: ");
+
+        string input = Console.ReadLine() ?? "";
+
+        if (!int.TryParse(input, out int choice))
+        {
+            continue;
+        }
+
+        if (choice == 0)
+        {
+            break;
+        }
+
+        switch (choice)
+        {
+            case 1:
+            {
+                Console.Write("Скільки останніх рядків показати (N): ");
+
+                if (!int.TryParse(Console.ReadLine(), out int n) || n <= 0)
+                {
+                    Console.WriteLine("Некоректна кількість рядків.");
+                    clinic.Logger.LogWarning(
+                        "Помилка введення: некоректна кількість рядків лога.");
+                    break;
+                }
+
+                string[] lines = clinic.Logger.GetLastLines(n);
+
+                if (lines.Length == 0)
+                {
+                    Console.WriteLine("Лог порожній або файл ще не створено.");
+                }
+                else
+                {
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        Console.WriteLine(lines[i]);
+                    }
+                }
+
+                break;
+            }
+
+            case 2:
+            {
+                clinic.Logger.Clear();
+                Console.WriteLine("Лог очищено.");
+                break;
+            }
+
+            case 3:
+            {
+                try
+                {
+                    string[] paths = clinic.Exporter.ExportAll();
+
+                    Console.WriteLine("\nУсі звіти успішно створено:");
+
+                    for (int i = 0; i < paths.Length; i++)
+                    {
+                        Console.WriteLine($"{i + 1}. {paths[i]}");
+                    }
+
+                    clinic.Logger.LogInfo(
+                        "Створено всі чотири текстові звіти.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Помилка експорту: {ex.Message}");
+                }
+
+                break;
+            }
+
+            case 4:
+            {
+                Console.Write("Введіть шлях до CSV-файлу: ");
+
+                string filePath = Console.ReadLine() ?? "";
+
+                CsvImporter importer = new CsvImporter();
+
+                ImportResult result = importer.ImportPatients(
+                    clinic, filePath);
+
+                result.Print();
+
+                if (result.Imported > 0)
+                {
+                    clinic.Logger.LogInfo(
+                        $"Імпортовано пацієнтів: {result.Imported}");
+                }
+
+                break;
+            }
+        }
+    }
+}
     private static void TreatmentPlansMenu(Clinic clinic)
     {
         while (true)
@@ -138,6 +289,7 @@ public class Program
                     if (clinic.TreatmentPlans.Add(plan))
                     {
                         Console.WriteLine($"План лікування #{plan.Id} успішно додано.");
+                        clinic.Logger.LogInfo($"Додано план лікування #{plan.Id} для пацієнта #{plan.PatientId}");
                     }
                     break;
                 }
@@ -171,6 +323,7 @@ public class Program
                     else if (plan.Activate())
                     {
                         Console.WriteLine($"План #{plan.Id} активовано (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} активовано");
                     }
                     else
                     {
@@ -195,6 +348,7 @@ public class Program
                     else if (plan.Complete())
                     {
                         Console.WriteLine($"План #{plan.Id} завершено (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} завершено");
                     }
                     else
                     {
@@ -219,6 +373,7 @@ public class Program
                     else if (plan.Cancel())
                     {
                         Console.WriteLine($"План #{plan.Id} скасовано (статус: {plan.Status}).");
+                        clinic.Logger.LogInfo($"План лікування #{plan.Id} скасовано");
                     }
                     else
                     {
@@ -490,6 +645,7 @@ public class Program
                     if (paid)
                     {
                         Console.WriteLine($"Запис [{apptId}] оплачено.");
+                        clinic.Logger.LogInfo($"Оплачено запис #{apptId}");
                     }
                     else
                     {
@@ -532,6 +688,10 @@ public class Program
                     Appointment[] patientAppointments = clinic.Appointments.GetByPatient(patientId);
                     int cancelledCount = AppointmentManager.CancelAll(patientAppointments, reason);
                     Console.WriteLine($"Скасовано записів: {cancelledCount}");
+                    if (cancelledCount > 0)
+                    {
+                        clinic.Logger.LogInfo($"Скасовано записів пацієнта #{patientId}: {cancelledCount}");
+                    }
                     break;
 
                 case 9:
@@ -618,10 +778,12 @@ public class Program
                     catch (ArgumentOutOfRangeException ex)
                     {
                         Console.WriteLine($"Помилка: {ex.Message}");
+                        clinic.Logger.LogWarning($"Помилка введення: {ex.Message}");
                     }
                     catch (Exception ex)
                     {
                         Console.WriteLine($"Помилка: {ex.Message}");
+                        clinic.Logger.LogWarning($"Помилка введення: {ex.Message}");
                     }
                     break;
             }
