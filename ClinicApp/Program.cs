@@ -101,7 +101,7 @@ public class Program
         Console.WriteLine("╚══════════════════════════════════════════════╝");
     }
 
-    private static void FilesMenu(Clinic clinic)
+   private static void FilesMenu(Clinic clinic)
 {
     while (true)
     {
@@ -109,6 +109,7 @@ public class Program
         Console.WriteLine("  1. Останні рядки лога");
         Console.WriteLine("  2. Очистити лог");
         Console.WriteLine("  3. Експортувати всі звіти");
+        Console.WriteLine("  4. Імпорт пацієнтів з CSV");
         Console.WriteLine("  0. Назад");
         Console.Write("Оберіть: ");
 
@@ -134,8 +135,7 @@ public class Program
                 {
                     Console.WriteLine("Некоректна кількість рядків.");
                     clinic.Logger.LogWarning(
-                        "Помилка введення: некоректна кількість рядків лога."
-                    );
+                        "Помилка введення: некоректна кількість рядків лога.");
                     break;
                 }
 
@@ -176,12 +176,34 @@ public class Program
                         Console.WriteLine($"{i + 1}. {paths[i]}");
                     }
 
-                    clinic.Logger.LogInfo("Створено всі чотири текстові звіти.");
+                    clinic.Logger.LogInfo(
+                        "Створено всі чотири текстові звіти.");
                 }
                 catch (Exception ex)
                 {
                     Console.WriteLine($"Помилка експорту: {ex.Message}");
-                    clinic.Logger.LogWarning($"Помилка експорту звітів: {ex.Message}");
+                }
+
+                break;
+            }
+
+            case 4:
+            {
+                Console.Write("Введіть шлях до CSV-файлу: ");
+
+                string filePath = Console.ReadLine() ?? "";
+
+                CsvImporter importer = new CsvImporter();
+
+                ImportResult result = importer.ImportPatients(
+                    clinic, filePath);
+
+                result.Print();
+
+                if (result.Imported > 0)
+                {
+                    clinic.Logger.LogInfo(
+                        $"Імпортовано пацієнтів: {result.Imported}");
                 }
 
                 break;
