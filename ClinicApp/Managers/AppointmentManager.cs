@@ -1,7 +1,8 @@
 using System;
 using System.Globalization;
-using ClinicApp.Models;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
+using ClinicApp.Models;
 
 namespace ClinicApp.Managers;
 
@@ -13,6 +14,8 @@ public class AppointmentManager
 
     private PatientManager _patients;
     private DoctorManager _doctors;
+
+    public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
 
     public int Count => _count;
 
@@ -75,7 +78,7 @@ public class AppointmentManager
         return null;
     }
 
-    private bool TryBook(int patientId, int doctorId, Func<Appointment> createAppointment)
+    private bool CanBook(int patientId, int doctorId)
     {
         if (_count >= MaxAppointments)
         {
@@ -97,27 +100,62 @@ public class AppointmentManager
             return false;
         }
 
-        Appointment appt = createAppointment();
+        return true;
+    }
+
+    private bool FinalizeBook(Appointment appt)
+    {
         _appointments[_count] = appt;
         _count++;
 
-        Console.WriteLine($"Appointment [{appt.Id}] created: {patient.FullName} → {doctor.FullName} at {appt.ScheduledAt:dd.MM.yyyy HH:mm}");
+        Patient? patient = _patients.FindById(appt.PatientId);
+        Doctor? doctor = _doctors.FindById(appt.DoctorId);
+
+        string patientName = patient != null ? patient.FullName : $"#{appt.PatientId}";
+        string doctorName = doctor != null ? doctor.FullName : $"#{appt.DoctorId}";
+
+        Console.WriteLine($"Appointment [{appt.Id}] created: {patientName} → {doctorName} at {appt.ScheduledAt:dd.MM.yyyy HH:mm}");
+
+        AppointmentBooked?.Invoke(
+            this,
+            new AppointmentEventArgs(
+                appt.Id,
+                appt.PatientId,
+                appt.DoctorId,
+                appt.ScheduledAt,
+                appt.Notes ?? ""));
+
         return true;
     }
 
     public bool Book(int patientId, int doctorId, DateTime scheduledAt, int durationMinutes = 30)
     {
-        return TryBook(patientId, doctorId, () => new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        return FinalizeBook(new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes));
     }
 
     public bool BookUrgent(int patientId, int doctorId, DateTime scheduledAt, string urgencyNote = "", int durationMinutes = 30)
     {
-        return TryBook(patientId, doctorId, () => new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        return FinalizeBook(new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes));
     }
 
     public bool BookSpecialist(int patientId, int doctorId, DateTime scheduledAt, string topic = "", int durationMinutes = 45)
     {
-        return TryBook(patientId, doctorId, () => new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        return FinalizeBook(new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes));
     }
 
     public bool Cancel(int id, string reason = "")

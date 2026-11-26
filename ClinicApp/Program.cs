@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using ClinicApp.Comparators;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Models;
@@ -14,6 +15,8 @@ public class Program
     public static void Main(string[] args)
     {
         Clinic clinic = new Clinic("Амбулаторія №1");
+
+        clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
 
         DateTime tomorrow = DateTime.Today.AddDays(1);
 
@@ -28,7 +31,6 @@ public class Program
         Console.WriteLine($"Через Appointment:       {baseAppt.GetDescription()} | пріоритет {baseAppt.GetPriority()}");
         Console.WriteLine($"Через UrgentAppointment: {urgentAppt.GetDescription()} | пріоритет {urgentAppt.GetPriority()}");
         Console.WriteLine();
-
         if (clinic.Session.Exists())
 {
     Console.Write(
@@ -118,6 +120,9 @@ public class Program
             }
         }
     }
+
+private static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e) =>
+        Console.WriteLine($"[EVENT] Запис #{e.AppointmentId} створено: пацієнт #{e.PatientId} → лікар #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
 
     private static void ShowMainMenu()
     {
