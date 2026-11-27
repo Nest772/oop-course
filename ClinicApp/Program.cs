@@ -350,10 +350,9 @@ private static void OnAppointmentBookedConsole(object? sender, AppointmentEventA
                     {
                         Console.WriteLine("План не знайдено.");
                     }
-                    else if (plan.Complete())
+                    else if (clinic.TreatmentPlans.Complete(planId))
                     {
                         Console.WriteLine($"План #{plan.Id} завершено (статус: {plan.Status}).");
-                        clinic.Logger.LogInfo($"План лікування #{plan.Id} завершено");
                     }
                     else
                     {
@@ -650,7 +649,6 @@ private static void OnAppointmentBookedConsole(object? sender, AppointmentEventA
                     if (paid)
                     {
                         Console.WriteLine($"Запис [{apptId}] оплачено.");
-                        clinic.Logger.LogInfo($"Оплачено запис #{apptId}");
                     }
                     else
                     {
@@ -691,7 +689,7 @@ private static void OnAppointmentBookedConsole(object? sender, AppointmentEventA
                     string reason = Console.ReadLine() ?? "";
 
                     Appointment[] patientAppointments = clinic.Appointments.GetByPatient(patientId);
-                    int cancelledCount = AppointmentManager.CancelAll(patientAppointments, reason);
+                    int cancelledCount = clinic.Appointments.CancelAll(patientAppointments, reason);
                     Console.WriteLine($"Скасовано записів: {cancelledCount}");
                     if (cancelledCount > 0)
                     {

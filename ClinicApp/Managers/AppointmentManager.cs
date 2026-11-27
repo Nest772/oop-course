@@ -16,6 +16,9 @@ public class AppointmentManager
     private DoctorManager _doctors;
 
     public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCancelled;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCompleted;
+    public event EventHandler<AppointmentEventArgs>? UrgentAppointmentBooked;
 
     public int Count => _count;
 
@@ -31,7 +34,7 @@ public class AppointmentManager
         return result;
     }
 
-    public static int CancelAll(
+    public int CancelAll(
         ICancellable[] items,
         string reason = "")
     {
@@ -42,6 +45,18 @@ public class AppointmentManager
             if (items[i] != null && items[i].Cancel(reason))
             {
                 cancelledCount++;
+
+                if (items[i] is Appointment appt)
+                {
+                    AppointmentCancelled?.Invoke(
+                        this,
+                        new AppointmentEventArgs(
+                            appt.Id,
+                            appt.PatientId,
+                            appt.DoctorId,
+                            appt.ScheduledAt,
+                            appt.Notes ?? ""));
+                }
             }
         }
 
@@ -145,7 +160,24 @@ public class AppointmentManager
             return false;
         }
 
-        return FinalizeBook(new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes));
+        UrgentAppointment appt = new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes);
+        if (!FinalizeBook(appt))
+        {
+            return false;
+        }
+
+        string note = !string.IsNullOrEmpty(appt.Notes) ? appt.Notes : urgencyNote;
+
+        UrgentAppointmentBooked?.Invoke(
+            this,
+            new AppointmentEventArgs(
+                appt.Id,
+                appt.PatientId,
+                appt.DoctorId,
+                appt.ScheduledAt,
+                note));
+
+        return true;
     }
 
     public bool BookSpecialist(int patientId, int doctorId, DateTime scheduledAt, string topic = "", int durationMinutes = 45)
@@ -171,6 +203,14 @@ public class AppointmentManager
         if (success)
         {
             Console.WriteLine($"Appointment [{id}] cancelled.");
+            AppointmentCancelled?.Invoke(
+                this,
+                new AppointmentEventArgs(
+                    appt.Id,
+                    appt.PatientId,
+                    appt.DoctorId,
+                    appt.ScheduledAt,
+                    appt.Notes ?? ""));
         }
         else
         {
@@ -192,6 +232,14 @@ public class AppointmentManager
         if (success)
         {
             Console.WriteLine($"Appointment [{id}] successfully finished.");
+            AppointmentCompleted?.Invoke(
+                this,
+                new AppointmentEventArgs(
+                    appt.Id,
+                    appt.PatientId,
+                    appt.DoctorId,
+                    appt.ScheduledAt,
+                    appt.Notes ?? ""));
         }
         else
         {
