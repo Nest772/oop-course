@@ -60,30 +60,33 @@ public class Program
             }
 
             if (choice == 0)
-{
-    Console.Write("Зберегти сесію? (y/n): ");
+            {
+                clinic.Tracker.PrintSummary();
+                clinic.Tracker.SaveSummary();
 
-    string answer = Console.ReadLine() ?? "";
+                Console.Write("Зберегти сесію? (y/n): ");
 
-    if (answer.Trim().Equals(
-        "y", StringComparison.OrdinalIgnoreCase))
-    {
-        try
-        {
-            clinic.Session.Save(clinic);
+                string answer = Console.ReadLine() ?? "";
 
-            Console.WriteLine("Сесію збережено.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(
-                $"Помилка збереження сесії: {ex.Message}");
-        }
-    }
+                if (answer.Trim().Equals(
+                    "y", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        clinic.Session.Save(clinic);
 
-    Console.WriteLine("Завершення роботи.");
-    break;
-}
+                        Console.WriteLine("Сесію збережено.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine(
+                            $"Помилка збереження сесії: {ex.Message}");
+                    }
+                }
+
+                Console.WriteLine("Завершення роботи.");
+                break;
+            }
 
             switch (choice)
             {
