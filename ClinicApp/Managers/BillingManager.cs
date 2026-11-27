@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Models;
 
@@ -8,6 +9,8 @@ namespace ClinicApp.Managers;
 public class BillingManager
 {
     private readonly AppointmentManager _appointmentManager;
+
+    public event EventHandler<PaymentEventArgs>? PaymentReceived;
 
     public BillingManager(AppointmentManager appointmentManager)
     {
@@ -107,6 +110,12 @@ public class BillingManager
                 !cancellable.IsCancelled)
             {
                 payable.MarkPaid();
+                if (payable.IsPaid)
+                {
+                    PaymentReceived?.Invoke(
+                        this,
+                        new PaymentEventArgs(appointmentId, payable.GetCost()));
+                }
                 return payable.IsPaid;
             }
 

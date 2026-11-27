@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 using ClinicApp.Models;
 
 namespace ClinicApp.Managers;
@@ -8,6 +9,8 @@ namespace ClinicApp.Managers;
 public class PatientManager
 {
     private List<Patient> _patients = new List<Patient>();
+
+    public event EventHandler<PatientEventArgs>? PatientAdded;
 
     public int Count
     {
@@ -38,6 +41,7 @@ public class PatientManager
 
         _patients.Add(patient);
         Console.WriteLine($"Patient [{patient.Id}] {patient.FullName} added.");
+        PatientAdded?.Invoke(this, new PatientEventArgs(patient.Id, patient.FullName));
     }
 
     public Patient? FindById(int id)

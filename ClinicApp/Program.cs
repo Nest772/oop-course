@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using ClinicApp.Comparators;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Models;
@@ -14,6 +15,8 @@ public class Program
     public static void Main(string[] args)
     {
         Clinic clinic = new Clinic("Амбулаторія №1");
+
+        clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
 
         DateTime tomorrow = DateTime.Today.AddDays(1);
 
@@ -28,7 +31,6 @@ public class Program
         Console.WriteLine($"Через Appointment:       {baseAppt.GetDescription()} | пріоритет {baseAppt.GetPriority()}");
         Console.WriteLine($"Через UrgentAppointment: {urgentAppt.GetDescription()} | пріоритет {urgentAppt.GetPriority()}");
         Console.WriteLine();
-
         if (clinic.Session.Exists())
 {
     Console.Write(
@@ -58,30 +60,33 @@ public class Program
             }
 
             if (choice == 0)
-{
-    Console.Write("Зберегти сесію? (y/n): ");
+            {
+                clinic.Tracker.PrintSummary();
+                clinic.Tracker.SaveSummary();
 
-    string answer = Console.ReadLine() ?? "";
+                Console.Write("Зберегти сесію? (y/n): ");
 
-    if (answer.Trim().Equals(
-        "y", StringComparison.OrdinalIgnoreCase))
-    {
-        try
-        {
-            clinic.Session.Save(clinic);
+                string answer = Console.ReadLine() ?? "";
 
-            Console.WriteLine("Сесію збережено.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(
-                $"Помилка збереження сесії: {ex.Message}");
-        }
-    }
+                if (answer.Trim().Equals(
+                    "y", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        clinic.Session.Save(clinic);
 
-    Console.WriteLine("Завершення роботи.");
-    break;
-}
+                        Console.WriteLine("Сесію збережено.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine(
+                            $"Помилка збереження сесії: {ex.Message}");
+                    }
+                }
+
+                Console.WriteLine("Завершення роботи.");
+                break;
+            }
 
             switch (choice)
             {
@@ -118,6 +123,9 @@ public class Program
             }
         }
     }
+
+private static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e) =>
+        Console.WriteLine($"[EVENT] Запис #{e.AppointmentId} створено: пацієнт #{e.PatientId} → лікар #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
 
     private static void ShowMainMenu()
     {
@@ -345,10 +353,9 @@ public class Program
                     {
                         Console.WriteLine("План не знайдено.");
                     }
-                    else if (plan.Complete())
+                    else if (clinic.TreatmentPlans.Complete(planId))
                     {
                         Console.WriteLine($"План #{plan.Id} завершено (статус: {plan.Status}).");
-                        clinic.Logger.LogInfo($"План лікування #{plan.Id} завершено");
                     }
                     else
                     {
@@ -645,7 +652,6 @@ public class Program
                     if (paid)
                     {
                         Console.WriteLine($"Запис [{apptId}] оплачено.");
-                        clinic.Logger.LogInfo($"Оплачено запис #{apptId}");
                     }
                     else
                     {
@@ -686,7 +692,7 @@ public class Program
                     string reason = Console.ReadLine() ?? "";
 
                     Appointment[] patientAppointments = clinic.Appointments.GetByPatient(patientId);
-                    int cancelledCount = AppointmentManager.CancelAll(patientAppointments, reason);
+                    int cancelledCount = clinic.Appointments.CancelAll(patientAppointments, reason);
                     Console.WriteLine($"Скасовано записів: {cancelledCount}");
                     if (cancelledCount > 0)
                     {

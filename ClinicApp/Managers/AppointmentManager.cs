@@ -1,7 +1,8 @@
 using System;
 using System.Globalization;
-using ClinicApp.Models;
+using ClinicApp.Events;
 using ClinicApp.Interfaces;
+using ClinicApp.Models;
 
 namespace ClinicApp.Managers;
 
@@ -13,6 +14,11 @@ public class AppointmentManager
 
     private PatientManager _patients;
     private DoctorManager _doctors;
+
+    public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCancelled;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCompleted;
+    public event EventHandler<AppointmentEventArgs>? UrgentAppointmentBooked;
 
     public int Count => _count;
 
@@ -28,7 +34,7 @@ public class AppointmentManager
         return result;
     }
 
-    public static int CancelAll(
+    public int CancelAll(
         ICancellable[] items,
         string reason = "")
     {
@@ -39,6 +45,18 @@ public class AppointmentManager
             if (items[i] != null && items[i].Cancel(reason))
             {
                 cancelledCount++;
+
+                if (items[i] is Appointment appt)
+                {
+                    AppointmentCancelled?.Invoke(
+                        this,
+                        new AppointmentEventArgs(
+                            appt.Id,
+                            appt.PatientId,
+                            appt.DoctorId,
+                            appt.ScheduledAt,
+                            appt.Notes ?? ""));
+                }
             }
         }
 
@@ -75,7 +93,7 @@ public class AppointmentManager
         return null;
     }
 
-    private bool TryBook(int patientId, int doctorId, Func<Appointment> createAppointment)
+    private bool CanBook(int patientId, int doctorId)
     {
         if (_count >= MaxAppointments)
         {
@@ -97,27 +115,79 @@ public class AppointmentManager
             return false;
         }
 
-        Appointment appt = createAppointment();
+        return true;
+    }
+
+    private bool FinalizeBook(Appointment appt)
+    {
         _appointments[_count] = appt;
         _count++;
 
-        Console.WriteLine($"Appointment [{appt.Id}] created: {patient.FullName} → {doctor.FullName} at {appt.ScheduledAt:dd.MM.yyyy HH:mm}");
+        Patient? patient = _patients.FindById(appt.PatientId);
+        Doctor? doctor = _doctors.FindById(appt.DoctorId);
+
+        string patientName = patient != null ? patient.FullName : $"#{appt.PatientId}";
+        string doctorName = doctor != null ? doctor.FullName : $"#{appt.DoctorId}";
+
+        Console.WriteLine($"Appointment [{appt.Id}] created: {patientName} → {doctorName} at {appt.ScheduledAt:dd.MM.yyyy HH:mm}");
+
+        AppointmentBooked?.Invoke(
+            this,
+            new AppointmentEventArgs(
+                appt.Id,
+                appt.PatientId,
+                appt.DoctorId,
+                appt.ScheduledAt,
+                appt.Notes ?? ""));
+
         return true;
     }
 
     public bool Book(int patientId, int doctorId, DateTime scheduledAt, int durationMinutes = 30)
     {
-        return TryBook(patientId, doctorId, () => new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        return FinalizeBook(new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes));
     }
 
     public bool BookUrgent(int patientId, int doctorId, DateTime scheduledAt, string urgencyNote = "", int durationMinutes = 30)
     {
-        return TryBook(patientId, doctorId, () => new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        UrgentAppointment appt = new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes);
+        if (!FinalizeBook(appt))
+        {
+            return false;
+        }
+
+        string note = !string.IsNullOrEmpty(appt.Notes) ? appt.Notes : urgencyNote;
+
+        UrgentAppointmentBooked?.Invoke(
+            this,
+            new AppointmentEventArgs(
+                appt.Id,
+                appt.PatientId,
+                appt.DoctorId,
+                appt.ScheduledAt,
+                note));
+
+        return true;
     }
 
     public bool BookSpecialist(int patientId, int doctorId, DateTime scheduledAt, string topic = "", int durationMinutes = 45)
     {
-        return TryBook(patientId, doctorId, () => new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes));
+        if (!CanBook(patientId, doctorId))
+        {
+            return false;
+        }
+
+        return FinalizeBook(new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes));
     }
 
     public bool Cancel(int id, string reason = "")
@@ -133,6 +203,14 @@ public class AppointmentManager
         if (success)
         {
             Console.WriteLine($"Appointment [{id}] cancelled.");
+            AppointmentCancelled?.Invoke(
+                this,
+                new AppointmentEventArgs(
+                    appt.Id,
+                    appt.PatientId,
+                    appt.DoctorId,
+                    appt.ScheduledAt,
+                    appt.Notes ?? ""));
         }
         else
         {
@@ -154,6 +232,14 @@ public class AppointmentManager
         if (success)
         {
             Console.WriteLine($"Appointment [{id}] successfully finished.");
+            AppointmentCompleted?.Invoke(
+                this,
+                new AppointmentEventArgs(
+                    appt.Id,
+                    appt.PatientId,
+                    appt.DoctorId,
+                    appt.ScheduledAt,
+                    appt.Notes ?? ""));
         }
         else
         {
