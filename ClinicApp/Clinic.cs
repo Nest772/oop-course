@@ -14,6 +14,7 @@ public class Clinic
     public MedicalRecordManager MedicalRecords { get; }
     public BillingManager Billing { get; }
     public AnalyticsManager Analytics { get; }
+    public ReportManager Reports { get; }
     public TreatmentPlanManager TreatmentPlans { get; }
     public WaitingQueue<Patient> WaitingRoom { get; }
     public ClinicLogger Logger { get; }
@@ -31,6 +32,7 @@ public class Clinic
         Appointments = new AppointmentManager(Patients, Doctors);
         Billing = new BillingManager(Appointments);
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
+        Reports = new ReportManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
         WaitingRoom = new WaitingQueue<Patient>();
         Logger = new ClinicLogger();
