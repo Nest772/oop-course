@@ -120,6 +120,9 @@ public class Program
                 case 10:
                     FilesMenu(clinic);
                     break;
+                case 11:
+                    ReportsMenu(clinic);
+                    break;
             }
         }
     }
@@ -142,9 +145,142 @@ private static void OnAppointmentBookedConsole(object? sender, AppointmentEventA
         Console.WriteLine("║  8. Аналітика       — рейтинги, виручка      ║");
         Console.WriteLine("║  9. Плани лікування — рефлексія, атрибути    ║");
         Console.WriteLine("║ 10. Файли           — журнал подій (лог)     ║");
+        Console.WriteLine("║ 11. Звіти           — групування, топ-N      ║");
         Console.WriteLine("║  0. Вийти                                    ║");
         Console.WriteLine("╚══════════════════════════════════════════════╝");
     }
+
+private static void ReportsMenu(Clinic clinic)
+{
+    while (true)
+    {
+        Console.WriteLine("\n── Звіти ───────────────────────");
+        Console.WriteLine("  1. Спеціальності");
+        Console.WriteLine("  2. Найзавантаженіший лікар");
+        Console.WriteLine("  3. Пацієнти з кількома візитами");
+        Console.WriteLine("  4. Топ-3 лікарів за виручкою");
+        Console.WriteLine("  5. Чи є термінові записи");
+        Console.WriteLine("  6. Активні спеціальності");
+        Console.WriteLine("  7. Виручка по місяцях");
+        Console.WriteLine("  0. Назад");
+        Console.Write("Оберіть: ");
+
+        string input = Console.ReadLine() ?? "";
+        if (!int.TryParse(input, out int choice))
+        {
+            continue;
+        }
+
+        if (choice == 0)
+        {
+            break;
+        }
+
+        switch (choice)
+        {
+            case 1:
+            {
+                var reports = clinic.Reports.GetSpecialityStats().ToList();
+                if (reports.Count == 0)
+                {
+                    Console.WriteLine("Даних для відображення немає.");
+                }
+                else
+                {
+                    foreach (var report in reports)
+                    {
+                        Console.WriteLine(report);
+                    }
+                }
+                break;
+            }
+            case 2:
+            {
+                string? busiestDoctor = clinic.Reports.FindBusiestDoctorName();
+                Console.WriteLine(busiestDoctor ?? "немає лікарів");
+                break;
+            }
+            case 3:
+            {
+                Console.Write("Мінімальна кількість візитів: ");
+                if (!int.TryParse(Console.ReadLine(), out int minVisits) || minVisits < 1)
+                {
+                    Console.WriteLine("Некоректна кількість візитів.");
+                    break;
+                }
+
+                var patients = clinic.Reports.GetPatientsWithMultipleVisits(minVisits).ToList();
+                if (patients.Count == 0)
+                {
+                    Console.WriteLine("Пацієнтів із такою кількістю візитів не знайдено.");
+                }
+                else
+                {
+                    foreach (string name in patients)
+                    {
+                        Console.WriteLine(name);
+                    }
+                }
+                break;
+            }
+            case 4:
+            {
+                var topEarners = clinic.Reports.GetTopEarners(3).ToList();
+                if (topEarners.Count == 0)
+                {
+                    Console.WriteLine("Даних про лікарів немає.");
+                }
+                else
+                {
+                    for (int i = 0; i < topEarners.Count; i++)
+                    {
+                        DoctorStats doc = topEarners[i];
+                        Console.WriteLine($"  {i + 1}. {doc.FullName} — {doc.TotalRevenue.ToString("F2", CultureInfo.InvariantCulture)} грн");
+                    }
+                }
+                break;
+            }
+            case 5:
+            {
+                bool hasUrgent = clinic.Reports.HasAnyUrgentAppointments();
+                Console.WriteLine(hasUrgent ? "Так" : "Ні");
+                break;
+            }
+            case 6:
+            {
+                var specialities = clinic.Reports.GetActiveSpecialities().ToList();
+                if (specialities.Count == 0)
+                {
+                    Console.WriteLine("Активних спеціальностей немає.");
+                }
+                else
+                {
+                    foreach (var spec in specialities)
+                    {
+                        Console.WriteLine(ClinicFormatter.FormatSpeciality(spec));
+                    }
+                }
+                break;
+            }
+            case 7:
+            {
+                var monthly = clinic.Reports.GetMonthlyRevenue().ToList();
+                if (monthly.Count == 0)
+                {
+                    Console.WriteLine("Даних про виручку немає.");
+                }
+                else
+                {
+                    foreach (var item in monthly)
+                    {
+                        Console.WriteLine($"{item.Year}/{item.Month.ToString("D2")} — {item.Total.ToString("F2", CultureInfo.InvariantCulture)} грн");
+                    }
+                }
+                break;
+            }
+        }
+    }
+}
 
    private static void FilesMenu(Clinic clinic)
 {
