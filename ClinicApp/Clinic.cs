@@ -22,6 +22,7 @@ public class Clinic
     public SessionManager Session { get; }
     public PatientPassportWriter Passport { get; }
     public SessionEventTracker Tracker { get; }
+    public AppointmentPipeline Pipeline { get; }
 
     public Clinic(string name)
     {
@@ -40,6 +41,7 @@ public class Clinic
         Session = new SessionManager();
         Passport = new PatientPassportWriter(this);
         Tracker = new SessionEventTracker(this);
+        Pipeline = new AppointmentPipeline();
 
         SubscribeEvents();
     }
